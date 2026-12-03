@@ -1,6 +1,6 @@
 # Công nghệ
 
-Phiên bản lấy từ `pubspec.lock`, `.github/workflows/build.yml` (2026-11-25).
+Phiên bản lấy từ `pubspec.lock`, `.github/workflows/build.yml` (2026-12-04).
 
 ## App
 
@@ -13,6 +13,8 @@ Phiên bản lấy từ `pubspec.lock`, `.github/workflows/build.yml` (2026-11-2
 | `shared_preferences` | 2.5.6 | Lưu host, username, `rememberPassword`, cỡ chữ, lệnh tự chạy |
 | `flutter_secure_storage` | 11.2.0 | Lưu mật khẩu, hash mã PIN, bộ đếm sai trong Keychain/Keystore |
 | `local_auth` | 3.0.2 | Face ID/Touch ID/vân tay ([khoa-app.md](feature/khoa-app.md)) |
+| `dartssh2` | 4.2.0 | Client SSH Dart thuần ([ssh-truc-tiep.md](feature/ssh-truc-tiep.md)) |
+| `file_picker` | 13.4.1 | Chọn file private key |
 | `crypto` | 3.0.8 | SHA-256 cho mã PIN |
 | JetBrains Mono Nerd Font Mono | v3.5.1 (`assets/fonts/`, OFL) | Font terminal: đủ dấu tiếng Việt dựng sẵn + icon Nerd Font |
 | `dart:io` `HttpClient`, `WebSocket` | SDK | Đăng nhập HTTP, kết nối ttyd |

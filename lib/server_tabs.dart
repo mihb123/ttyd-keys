@@ -135,7 +135,7 @@ class _ServerTabBarState extends State<ServerTabBar> {
                       ),
                     ),
                     title: Text(server.label, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('${server.username}@${server.host}', overflow: TextOverflow.ellipsis),
+                    subtitle: Text(server.address, overflow: TextOverflow.ellipsis),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       widget.onSelect(server);

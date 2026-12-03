@@ -11,6 +11,7 @@ flowchart LR
         Bar["KeyBar + Modifiers"]
         Term["xterm Terminal + TerminalView"]
         Client["ttyd_client: login + TtydConnection"]
+        Ssh["ssh_client: SshConnection"]
         Store["Settings: SharedPreferences + Keychain/Keystore"]
     end
     Auth["ttyd-auth (HTTPS)"]
@@ -21,13 +22,15 @@ flowchart LR
     Sess -->|"onText"| Term
     UI --> Sess
     Sess --> Client
+    Sess --> Ssh
     UI --> Store
     Client -->|"POST /login, GET /"| Auth
     Client -->|"WSS /ws?k=..."| Auth
     Auth --> Ttyd
+    Ssh -->|"SSH :22"| Sshd["Máy chủ SSH"]
 ```
 
-- App chỉ là client; không có backend riêng trong repo. Server là ttyd-auth + ttyd ([api_specifications.md](api_specifications.md)).
+- App chỉ là client; không có backend riêng trong repo. Server là ttyd-auth + ttyd, hoặc máy chủ SSH bất kỳ ([api_specifications.md](api_specifications.md), [ssh-truc-tiep.md](feature/ssh-truc-tiep.md)).
 - Input (IME, thanh phím, dán) đi qua `Terminal` của xterm rồi ra `Terminal.onOutput` → WS; riêng nút `^X` và lệnh tự chạy gửi thẳng `TtydConnection.input`.
 - Không dùng state management ngoài: `StatefulWidget` + `ChangeNotifier` (`Modifiers`, `ServerSession`).
 - Nhiều server: mỗi server một `ServerSession` giữ `Terminal` + kết nối riêng, chạy song song; màn hình chỉ vẽ server đang xem ([nhieu-server.md](feature/nhieu-server.md)).
@@ -41,7 +44,8 @@ lib/
   server_session.dart   ServerSession: Terminal + OutputThrottle + kết nối/nối lại của một server
   server_drawer.dart    ServerDrawer: sidebar danh sách server; showServerActions: sheet Sửa/Ngắt/Xoá
   server_tabs.dart      ServerTabBar: thanh tab server ở header kiểu Ghostty
-  ttyd_client.dart      HTTP đăng nhập + WebSocket ttyd (chỉ dart:io)
+  ttyd_client.dart      HTTP đăng nhập + WebSocket ttyd (chỉ dart:io), interface ShellConnection
+  ssh_client.dart       SshConnection: SSH trực tiếp qua dartssh2 (không import Flutter)
   fixed_terminal.dart   FixedTerminal: Terminal của xterm 4 sửa ESC[1K/1J/0X ném RangeError, màu 256 ngoài dải, write không kẹt khi parser ném lỗi
   output_throttle.dart  OutputThrottle: ghi output vào Terminal theo ngân sách mỗi frame, dừng đọc socket khi tồn đọng
   terminal_input.dart   TextInputClient nhận bàn phím ảo, so khác biệt, phát onTyped/onDelete/onEnter
@@ -57,9 +61,9 @@ lib/
 
 | Quy tắc ranh giới | Lý do |
 |---|---|
-| `ttyd_client.dart` chỉ dùng `dart:*`, không import Flutter | Giao thức tách khỏi UI |
+| `ttyd_client.dart`, `ssh_client.dart` chỉ dùng `dart:*` (+ `dartssh2`), không import Flutter | Giao thức tách khỏi UI |
 | `modifiers.dart` (`flutter/foundation`), `key_handler.dart` (`xterm`) không giữ `BuildContext`/widget của app | Logic phím unit test được bằng `flutter test` |
-| Chỉ `server_session.dart` nối `TtydConnection` với `Terminal`; file này không import widget (chỉ `foundation`, `scheduler`) | Một chỗ nối input → mạng cho mỗi server |
+| Chỉ `server_session.dart` nối `ShellConnection` (ttyd hoặc SSH) với `Terminal`; file này không import widget (chỉ `foundation`, `scheduler`) | Một chỗ nối input → mạng cho mỗi server |
 | `main.dart` ↔ `terminal_screen.dart` import lẫn nhau (`showLogin`, `TerminalScreen`) | Hiện trạng; tách khi thêm màn |
 
 ## 3. Màn hình
@@ -96,7 +100,8 @@ lib/
 
 ## 6. Bảo mật
 
-- Chỉ HTTPS/WSS (`Uri.https`, `wss`); không có tuỳ chọn bỏ qua chứng chỉ.
+- ttyd: chỉ HTTPS/WSS (`Uri.https`, `wss`); không có tuỳ chọn bỏ qua chứng chỉ.
+- SSH: host key kiểm theo TOFU (lưu `hostKey` lần đầu, khác thì từ chối); private key và passphrase lưu trong Keychain/Keystore (`privateKey.<id>`, `passphrase.<id>`).
 - Mật khẩu từng server lưu bằng `flutter_secure_storage` (Keychain/Keystore, key `password.<id>`); danh sách server (host/username) và cài đặt ở SharedPreferences.
 - Cookie phiên `ttyd_*` chỉ giữ trong bộ nhớ (`TtydSession`), không lưu đĩa.
 - Sai mật khẩu khi tự đăng nhập lại → xoá mật khẩu của server đó, hỏi lại.

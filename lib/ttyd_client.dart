@@ -89,7 +89,18 @@ class _Utf8ToTerminal implements Sink<String> {
   void close() {}
 }
 
-class TtydConnection {
+abstract interface class ShellConnection {
+  Future<void> get firstOutput;
+  Future<void> get done;
+  bool get isOpen;
+  void input(String data);
+  void resize(int columns, int rows);
+  void pause();
+  void resume();
+  Future<void> close();
+}
+
+class TtydConnection implements ShellConnection {
   TtydConnection._(this._ws, void Function(String) onText, this.onTitle) {
     _decoder = const Utf8Decoder(allowMalformed: true).startChunkedConversion(_Utf8ToTerminal(onText));
   }
@@ -101,9 +112,13 @@ class TtydConnection {
   final _firstOutput = Completer<void>();
   StreamSubscription<dynamic>? _sub;
 
+  @override
   Future<void> get firstOutput => _firstOutput.future;
 
+  @override
   Future<void> get done => _closed.future;
+
+  @override
   bool get isOpen => _ws.readyState == WebSocket.open;
 
   static Future<TtydConnection> open(
@@ -147,14 +162,19 @@ class TtydConnection {
     _ws.add(Uint8List.fromList([type, ...payload]));
   }
 
+  @override
   void input(String data) => _send(0x30, utf8.encode(data));
 
+  @override
   void resize(int columns, int rows) => _send(0x31, utf8.encode(jsonEncode({'columns': columns, 'rows': rows})));
 
+  @override
   void pause() => _sub?.pause();
 
+  @override
   void resume() => _sub?.resume();
 
+  @override
   Future<void> close() async {
     await _sub?.cancel();
     await _ws.close();

@@ -28,7 +28,7 @@ Future<void> showServerActions(
         children: [
           ListTile(
             title: Text(server.label, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${server.username}@${server.host}', overflow: TextOverflow.ellipsis),
+            subtitle: Text(server.address, overflow: TextOverflow.ellipsis),
           ),
           const Divider(height: 1),
           ListTile(
@@ -129,7 +129,7 @@ class ServerDrawer extends StatelessWidget {
                     ),
                     title: Text(server.label, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
-                      '${server.username}@${server.host}',
+                      server.address,
                       overflow: TextOverflow.ellipsis,
                     ),
                     onTap: () {

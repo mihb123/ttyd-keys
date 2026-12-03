@@ -1,4 +1,4 @@
-# Giao thức với server (ttyd-auth + ttyd)
+# Giao thức với server (ttyd-auth + ttyd, SSH)
 
 App không có backend riêng; nó nói chuyện với **ttyd-auth** (reverse proxy có đăng nhập, mã nguồn không nằm trong repo này) đứng trước **ttyd 1.7.4**. Mọi request đi qua HTTPS/WSS tới `host` (mặc định `remote-ocl.mihb.site`). Code: `lib/ttyd_client.dart`.
 
@@ -45,3 +45,27 @@ Byte đầu là loại lệnh (ký tự ASCII), phần sau là payload.
 - Không dùng khung PAUSE `2`/RESUME `3`: ttyd 1.7.4 gọi `pty_resume` sau mỗi khung output (`LWS_CALLBACK_SERVER_WRITEABLE` trong `protocol.c`) nên PAUSE vô tác dụng. Chặn luồng bằng `TtydConnection.pause`/`resume` = dừng/đọc tiếp socket (`StreamSubscription.pause`), TCP đầy thì ttyd ngừng đọc pty.
 - Socket dừng đọc quá `pingInterval` 10 s thì `dart:io` đóng kết nối (1001) vì không thấy pong.
 - Mỗi WebSocket mới là một shell mới phía ttyd; giữ phiên bằng `tmux` (xem [feature/cai-dat.md](feature/cai-dat.md)).
+
+## 3. SSH trực tiếp
+
+Server loại `ssh` không qua ttyd-auth: app nối SSH thẳng tới `host:port` bằng `dartssh2` (`lib/ssh_client.dart`, `SshConnection.open`). Hành vi phía app: [feature/ssh-truc-tiep.md](feature/ssh-truc-tiep.md).
+
+| Thuộc tính | Giá trị |
+|---|---|
+| Timeout TCP | 15 s (`SSHSocket.connect`) |
+| Timeout cả bước mở (TCP + bắt tay + xác thực + shell) | 30 s |
+| Keepalive | 10 s (`keepAliveInterval`) |
+| Xác thực | public key (nếu có private key) rồi password (nếu có mật khẩu) |
+| PTY | `xterm-256color`, cỡ theo `Terminal.viewWidth/viewHeight` (0 thì 80×24); resize bằng `resizeTerminal` |
+| Output | stdout + stderr, mỗi luồng một `Utf8Decoder(allowMalformed: true)` chunked |
+| Host key | chuỗi `<loại> SHA256:<base64>` giống `ssh-keygen -lf`; rỗng thì nhận và lưu, khác thì từ chối |
+
+| Lỗi | Thông báo (`AuthException`) | `wrongCredentials` |
+|---|---|---|
+| `SSHAuthFailError`, `SSHAuthAbortError` không rõ lý do | Sai username, mật khẩu hoặc private key. | có |
+| Key có passphrase, ô passphrase trống | Private key có passphrase, hãy nhập passphrase. | có |
+| Giải mã key thất bại | Sai passphrase của private key. | có |
+| Key không parse được | Private key không đọc được (hỗ trợ OpenSSH/PEM: ed25519, RSA, ECDSA). | không |
+| Host key khác `hostKey` đã lưu | Host key của server đã đổi. … | không |
+| Socket lỗi / từ chối | Không kết nối được `host:port`: … | không |
+| Quá 30 s | Hết thời gian chờ server. | không |

@@ -55,7 +55,7 @@ Làm xong một tính năng, sửa lỗi hoặc cải thiện thì cập nhật 
 - Nhiều agent cùng làm: phần của ai người đó tự commit. Chỉ `git add <file>` những file mình sửa (file chung thì `git add -p`); không `git add -A` / `git add .` / `git commit -a`; không commit, stash, reset, checkout thay đổi của agent khác.
 - Message một dòng theo dạng `type(scope): mô tả` (giống repo `~/central`), mô tả tiếng Việt nói người dùng thấy gì thay đổi:
   - `type`: `feat` (tính năng/cải thiện), `fix` (sửa lỗi), `docs` (chỉ tài liệu), `build` (build, CI, icon, `Makefile`, script), `refactor`, `chore`.
-  - `scope`: tên file feature trong `docs/feature/` (`nhieu-server`, `thanh-phim`, `nhap-ban-phim-ao`, `ket-noi-ttyd`, `cai-dat`, `khoa-app`, `cu-chi-terminal`), nền tảng (`ios`, `android`) hoặc `agents`; nhiều scope cách nhau dấu phẩy.
+  - `scope`: tên file feature trong `docs/feature/` (`nhieu-server`, `thanh-phim`, `nhap-ban-phim-ao`, `ket-noi-ttyd`, `cai-dat`, `khoa-app`, `cu-chi-terminal`, `ssh-truc-tiep`), nền tảng (`ios`, `android`) hoặc `agents`; nhiều scope cách nhau dấu phẩy.
   - Vd `feat(nhieu-server): thanh tab chuyển server kiểu Ghostty`, `fix(ios,ket-noi-ttyd): cat file lớn không treo app`, `docs(agents): quy ước tên commit`.
 - Không ghi `CHANGELOG.md`: lịch sử thay đổi xem bằng `git log --oneline`.
 

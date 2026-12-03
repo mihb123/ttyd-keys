@@ -214,7 +214,7 @@ class _TerminalScreenState extends State<TerminalScreen>
         if (mounted && !_covered && session.profile.id == _activeId) {
           _openServerForm(
             server: session.profile,
-            error: session.error ?? 'Nhập mật khẩu cho ${session.profile.label}.',
+            error: session.error ?? _needCredentialsMessage(session.profile),
           );
         }
       });
@@ -319,6 +319,10 @@ class _TerminalScreenState extends State<TerminalScreen>
     }
   }
 
+  String _needCredentialsMessage(ServerProfile profile) => profile.kind == ServerKind.ssh
+      ? 'Nhập mật khẩu hoặc private key cho ${profile.label}.'
+      : 'Nhập mật khẩu cho ${profile.label}.';
+
   void _selectServer(ServerProfile profile) {
     if (profile.id == _activeId) return;
     _activateServer(profile);
@@ -361,7 +365,7 @@ class _TerminalScreenState extends State<TerminalScreen>
       if (next.needsPassword) {
         _openServerForm(
           server: next.profile,
-          error: next.error ?? 'Nhập mật khẩu cho ${next.profile.label}.',
+          error: next.error ?? _needCredentialsMessage(next.profile),
         );
       } else if (next.status == ServerStatus.idle || next.status == ServerStatus.disconnected) {
         next.connect();
@@ -376,7 +380,7 @@ class _TerminalScreenState extends State<TerminalScreen>
     if (session.needsPassword) {
       _openServerForm(
         server: session.profile,
-        error: session.error ?? 'Nhập mật khẩu cho ${session.profile.label}.',
+        error: session.error ?? _needCredentialsMessage(session.profile),
       );
       return;
     }

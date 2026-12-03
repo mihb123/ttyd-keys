@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'settings.dart';
+import 'ssh_client.dart';
 import 'terminal_screen.dart';
 import 'ttyd_client.dart';
 
@@ -30,10 +34,10 @@ class TtydKeysApp extends StatelessWidget {
 }
 
 class LoginResult {
-  const LoginResult({required this.profile, required this.session});
+  const LoginResult({required this.profile, this.session});
 
   final ServerProfile profile;
-  final TtydSession session;
+  final TtydSession? session;
 }
 
 class LoginScreen extends StatefulWidget {
@@ -55,17 +59,99 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const _maxPrivateKeyBytes = 64 * 1024;
+
+  late ServerKind _kind = widget.server?.kind ?? ServerKind.ttyd;
   late final _name = TextEditingController(text: widget.server?.name ?? '');
   late final _host = TextEditingController(
     text: widget.server?.host ?? (widget.settings.servers.isEmpty ? defaultHost : ''),
   );
+  late final _port = TextEditingController(text: '${widget.server?.port ?? 22}');
   late final _user = TextEditingController(text: widget.server?.username ?? '');
   late final _pass = TextEditingController(text: widget.server?.password ?? '');
+  late final _privateKey = TextEditingController(text: widget.server?.privateKey ?? '');
+  late final _passphrase = TextEditingController(text: widget.server?.passphrase ?? '');
   late final _startup = TextEditingController(text: widget.server?.startupCommand ?? defaultStartupCommand);
   late String? _error = widget.error;
   bool _busy = false;
 
+  void _onKindChanged(ServerKind next) {
+    if (next == _kind) return;
+    setState(() {
+      _kind = next;
+      _error = null;
+      if (next == ServerKind.ssh && _host.text.trim() == defaultHost) {
+        _host.clear();
+      }
+    });
+  }
+
+  (String, String) _splitHostPort(String rawHost, String rawPort) {
+    var h = normalizeHost(rawHost);
+    var p = rawPort.trim();
+    if (h.startsWith('[')) {
+      final end = h.indexOf(']');
+      if (end > 0) {
+        final after = h.substring(end + 1);
+        h = h.substring(1, end);
+        if (after.startsWith(':') && after.length > 1) {
+          p = after.substring(1);
+        }
+      }
+    } else {
+      final firstColon = h.indexOf(':');
+      if (firstColon > 0 && firstColon == h.lastIndexOf(':')) {
+        final maybePort = h.substring(firstColon + 1);
+        if (maybePort.isNotEmpty) p = maybePort;
+        h = h.substring(0, firstColon);
+      }
+    }
+    return (h, p);
+  }
+
+  Future<void> _pickPrivateKeyFile() async {
+    try {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null || !mounted) return;
+      final knownLength = file.lengthSync() ?? await file.length();
+      if (knownLength != null && knownLength > _maxPrivateKeyBytes) {
+        setState(() => _error = 'File không phải private key.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > _maxPrivateKeyBytes) {
+        setState(() => _error = 'File không phải private key.');
+        return;
+      }
+      final String content;
+      try {
+        content = utf8.decode(bytes);
+      } on FormatException {
+        setState(() => _error = 'File không phải private key.');
+        return;
+      }
+      if (!content.contains('PRIVATE KEY')) {
+        setState(() => _error = 'File không phải private key.');
+        return;
+      }
+      _privateKey.text = content.trim();
+      setState(() => _error = null);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Không đọc được file: $e');
+    }
+  }
+
   Future<void> _submit() async {
+    if (_kind == ServerKind.ssh) {
+      await _submitSsh();
+    } else {
+      await _submitTtyd();
+    }
+  }
+
+  Future<void> _submitTtyd() async {
     final s = widget.settings;
     final editing = widget.server;
     final name = _name.text.trim();
@@ -82,6 +168,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final duplicate = s.servers.any(
       (item) =>
           item.id != editing?.id &&
+          item.kind == ServerKind.ttyd &&
           item.host.toLowerCase() == host.toLowerCase() &&
           item.username == username,
     );
@@ -99,15 +186,21 @@ class _LoginScreenState extends State<LoginScreen> {
       final ServerProfile profile;
       if (editing != null) {
         editing
+          ..kind = ServerKind.ttyd
           ..name = name
           ..host = host
+          ..port = 22
           ..username = username
           ..password = password
+          ..privateKey = ''
+          ..passphrase = ''
+          ..hostKey = ''
           ..startupCommand = startupCommand;
         profile = editing;
       } else {
         profile = ServerProfile(
           id: Settings.newServerId(),
+          kind: ServerKind.ttyd,
           name: name,
           host: host,
           username: username,
@@ -137,12 +230,125 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _submitSsh() async {
+    final s = widget.settings;
+    final editing = widget.server;
+    final name = _name.text.trim();
+    final (host, portText) = _splitHostPort(_host.text, _port.text);
+    final port = int.tryParse(portText);
+    final username = _user.text.trim();
+    final password = _pass.text;
+    final privateKey = _privateKey.text.trim();
+    final passphrase = _passphrase.text;
+    final startupCommand = _startup.text;
+
+    if (host.isEmpty || username.isEmpty) {
+      setState(() => _error = 'Nhập đủ host và username.');
+      return;
+    }
+    if (port == null || port < 1 || port > 65535) {
+      setState(() => _error = 'Port phải từ 1 đến 65535.');
+      return;
+    }
+    if (password.isEmpty && privateKey.isEmpty) {
+      setState(() => _error = 'Nhập mật khẩu hoặc private key.');
+      return;
+    }
+
+    final duplicate = s.servers.any(
+      (item) =>
+          item.id != editing?.id &&
+          item.kind == ServerKind.ssh &&
+          item.host.toLowerCase() == host.toLowerCase() &&
+          item.port == port &&
+          item.username == username,
+    );
+    if (duplicate) {
+      setState(() => _error = 'Server này đã có trong danh sách.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      var hostKey = '';
+      final testConn = await SshConnection.open(
+        host: host,
+        port: port,
+        username: username,
+        password: password,
+        privateKey: privateKey,
+        passphrase: passphrase,
+        knownHostKey: '',
+        onNewHostKey: (fp) => hostKey = fp,
+        columns: 80,
+        rows: 24,
+        onText: (_) {},
+      );
+      await testConn.close();
+
+      final ServerProfile profile;
+      if (editing != null) {
+        editing
+          ..kind = ServerKind.ssh
+          ..name = name
+          ..host = host
+          ..port = port
+          ..username = username
+          ..password = password
+          ..privateKey = privateKey
+          ..passphrase = passphrase
+          ..hostKey = hostKey
+          ..startupCommand = startupCommand;
+        profile = editing;
+      } else {
+        profile = ServerProfile(
+          id: Settings.newServerId(),
+          kind: ServerKind.ssh,
+          name: name,
+          host: host,
+          port: port,
+          username: username,
+          password: password,
+          privateKey: privateKey,
+          passphrase: passphrase,
+          hostKey: hostKey,
+          startupCommand: startupCommand,
+        );
+        s.servers.add(profile);
+      }
+      s.activeServerId = profile.id;
+      await s.save();
+      if (!mounted) return;
+      if (widget.isRoot) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => TerminalScreen(settings: s)),
+        );
+      } else {
+        Navigator.of(context).pop(LoginResult(profile: profile));
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Lỗi: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   void dispose() {
     _name.dispose();
     _host.dispose();
+    _port.dispose();
     _user.dispose();
     _pass.dispose();
+    _privateKey.dispose();
+    _passphrase.dispose();
     _startup.dispose();
     super.dispose();
   }
@@ -150,7 +356,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.server != null;
-    final submitLabel = isEdit && widget.server!.password.isNotEmpty ? 'Lưu' : 'Đăng nhập';
+    final isSsh = _kind == ServerKind.ssh;
+    final submitLabel = isEdit && widget.server!.hasCredentials ? 'Lưu' : (isSsh ? 'Kết nối' : 'Đăng nhập');
     return Scaffold(
       appBar: widget.isRoot ? null : AppBar(title: Text(isEdit ? 'Sửa server' : 'Thêm server')),
       body: SafeArea(
@@ -164,9 +371,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.isRoot) ...[
-                      Text(isEdit ? 'Đăng nhập' : 'Terminal', style: Theme.of(context).textTheme.headlineSmall),
+                      Text(
+                        isEdit ? (isSsh ? 'Kết nối' : 'Đăng nhập') : 'Terminal',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
                       const SizedBox(height: 16),
                     ],
+                    SegmentedButton<ServerKind>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: ServerKind.ttyd, label: Text('ttyd')),
+                        ButtonSegment(value: ServerKind.ssh, label: Text('SSH')),
+                      ],
+                      selected: {_kind},
+                      onSelectionChanged: _busy ? null : (selected) => _onKindChanged(selected.first),
+                    ),
+                    const SizedBox(height: 12),
                     if (_error != null) ...[
                       Text(_error!, style: const TextStyle(color: Color(0xFFF87171))),
                       const SizedBox(height: 12),
@@ -183,24 +403,40 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _host,
-                      decoration: const InputDecoration(
-                        labelText: 'Host',
-                        hintText: 'vd: ttyd.example.com',
-                        helperText: 'Tên miền trang ttyd, dán cả link https://… cũng được',
+                      decoration: InputDecoration(
+                        labelText: isSsh ? 'Host / IP' : 'Host',
+                        hintText: isSsh ? 'vd: 203.0.113.10' : 'vd: ttyd.example.com',
+                        helperText: isSsh
+                            ? 'IP hoặc tên miền máy chủ SSH'
+                            : 'Tên miền trang ttyd, dán cả link https://… cũng được',
                         floatingLabelBehavior: FloatingLabelBehavior.always,
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.url,
                       autocorrect: false,
                     ),
+                    if (isSsh) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _port,
+                        decoration: const InputDecoration(
+                          labelText: 'Port',
+                          hintText: 'vd: 22',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          border: OutlineInputBorder(),
+                        ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: _user,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Username',
-                        hintText: 'vd: admin',
+                        hintText: isSsh ? 'vd: root' : 'vd: admin',
                         floatingLabelBehavior: FloatingLabelBehavior.always,
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       autofillHints: const [AutofillHints.username],
                       autocorrect: false,
@@ -209,16 +445,65 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _pass,
-                      decoration: const InputDecoration(
-                        labelText: 'Mật khẩu',
-                        hintText: 'Mật khẩu đăng nhập ttyd',
+                      decoration: InputDecoration(
+                        labelText: isSsh ? 'Mật khẩu (tuỳ chọn)' : 'Mật khẩu',
+                        hintText: isSsh ? 'Bỏ trống nếu dùng private key' : 'Mật khẩu đăng nhập ttyd',
                         floatingLabelBehavior: FloatingLabelBehavior.always,
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       autofillHints: const [AutofillHints.password],
                       obscureText: true,
-                      onSubmitted: (_) => _submit(),
+                      onSubmitted: isSsh ? null : (_) => _submit(),
                     ),
+                    if (isSsh) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _privateKey,
+                        minLines: 3,
+                        maxLines: 6,
+                        style: const TextStyle(fontFamily: terminalFontFamily, fontSize: 12),
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Private key (tuỳ chọn)',
+                          hintText: '-----BEGIN OPENSSH PRIVATE KEY-----…',
+                          helperText: 'Dán nội dung key hoặc bấm Chọn file',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _privateKey,
+                        builder: (context, value, _) => Row(
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : _pickPrivateKeyFile,
+                              icon: const Icon(Icons.upload_file, size: 18),
+                              label: const Text('Chọn file'),
+                            ),
+                            if (value.text.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              TextButton(
+                                onPressed: _busy ? null : _privateKey.clear,
+                                child: const Text('Xoá'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _passphrase,
+                        decoration: const InputDecoration(
+                          labelText: 'Passphrase của key (tuỳ chọn)',
+                          hintText: 'Bỏ trống nếu key không có passphrase',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          border: OutlineInputBorder(),
+                        ),
+                        obscureText: true,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: _startup,

@@ -8,6 +8,7 @@ import 'fixed_terminal.dart';
 import 'key_handler.dart';
 import 'output_throttle.dart';
 import 'settings.dart';
+import 'ssh_client.dart';
 import 'ttyd_client.dart';
 
 enum ServerStatus { idle, connecting, connected, disconnected }
@@ -45,7 +46,7 @@ class ServerSession extends ChangeNotifier {
   );
 
   TtydSession? session;
-  TtydConnection? conn;
+  ShellConnection? conn;
   ServerStatus status = ServerStatus.idle;
   String? error;
   String title = '';
@@ -68,7 +69,7 @@ class ServerSession extends ChangeNotifier {
     await connect();
   }
 
-  Future<void> replaceSession(TtydSession newSession) async {
+  Future<void> replaceSession(TtydSession? newSession) async {
     if (_disposed) return;
     _connectGen++;
     connecting = false;
@@ -93,24 +94,10 @@ class ServerSession extends ChangeNotifier {
     needsPassword = false;
     notifyListeners();
     try {
-      TtydConnection? nextConn;
-      if (session != null) {
-        try {
-          nextConn = await _open(session!);
-        } on WebSocketException catch (e) {
-          if (!e.message.contains('401')) rethrow;
-          session = null;
-        }
-      }
-      if (_disposed || gen != _connectGen) {
-        if (nextConn != null) unawaited(nextConn.close().catchError((Object _) {}));
-        return;
-      }
-      if (nextConn == null) {
-        session = await _freshSession();
-        if (_disposed || gen != _connectGen) return;
-        if (session == null) {
-          final message = 'Nhập mật khẩu cho ${profile.label}.';
+      ShellConnection? nextConn;
+      if (profile.kind == ServerKind.ssh) {
+        if (!profile.hasCredentials) {
+          final message = 'Nhập mật khẩu hoặc private key cho ${profile.label}.';
           status = ServerStatus.disconnected;
           error = message;
           needsPassword = true;
@@ -119,7 +106,50 @@ class ServerSession extends ChangeNotifier {
           _onNeedPassword(this, message);
           return;
         }
-        nextConn = await _open(session!);
+        nextConn = await SshConnection.open(
+          host: profile.host,
+          port: profile.port,
+          username: profile.username,
+          password: profile.password,
+          privateKey: profile.privateKey,
+          passphrase: profile.passphrase,
+          knownHostKey: profile.hostKey,
+          onNewHostKey: (fp) {
+            profile.hostKey = fp;
+            unawaited(_settings.save());
+          },
+          columns: terminal.viewWidth,
+          rows: terminal.viewHeight,
+          onText: output.add,
+        );
+      } else {
+        if (session != null) {
+          try {
+            nextConn = await _open(session!);
+          } on WebSocketException catch (e) {
+            if (!e.message.contains('401')) rethrow;
+            session = null;
+          }
+        }
+        if (_disposed || gen != _connectGen) {
+          if (nextConn != null) unawaited(nextConn.close().catchError((Object _) {}));
+          return;
+        }
+        if (nextConn == null) {
+          session = await _freshSession();
+          if (_disposed || gen != _connectGen) return;
+          if (session == null) {
+            final message = 'Nhập mật khẩu cho ${profile.label}.';
+            status = ServerStatus.disconnected;
+            error = message;
+            needsPassword = true;
+            connecting = false;
+            notifyListeners();
+            _onNeedPassword(this, message);
+            return;
+          }
+          nextConn = await _open(session!);
+        }
       }
       if (_disposed || gen != _connectGen) {
         unawaited(nextConn.close().catchError((Object _) {}));
@@ -154,8 +184,10 @@ class ServerSession extends ChangeNotifier {
       if (_disposed || gen != _connectGen) return;
       if (e.wrongCredentials) {
         session = null;
-        await _settings.forgetPassword(profile);
-        if (_disposed || gen != _connectGen) return;
+        if (profile.kind == ServerKind.ttyd) {
+          await _settings.forgetPassword(profile);
+          if (_disposed || gen != _connectGen) return;
+        }
         status = ServerStatus.disconnected;
         error = e.message;
         needsPassword = true;

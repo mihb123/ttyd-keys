@@ -21,7 +21,7 @@ Nhớ danh sách server (host, tài khoản, mật khẩu an toàn, lệnh tự 
 
 ## Luồng xử lý
 
-1. `main` gọi `Settings.load()` trước `runApp`: đọc `servers`, rồi mật khẩu `password.<id>` của từng server. Chưa có key `servers` → `_migrateSingleHost` chuyển `host`/`username`/`startupCommand`/`password` cũ thành server đầu tiên (nếu có username), `save()`, xoá key cũ.
+1. `main` gọi `Settings.load()` trước `runApp`: đọc `servers`, rồi `password.<id>`, `privateKey.<id>`, `passphrase.<id>` của từng server. Chưa có key `servers` → `_migrateSingleHost` chuyển `host`/`username`/`startupCommand`/`password` cũ thành server đầu tiên (nếu có username), `save()`, xoá key cũ.
 2. Đăng nhập/sửa server thành công (`_LoginScreenState._submit`) → cập nhật `servers`, `activeServerId` → `save()`.
 3. Bottom sheet Cài đặt bấm Lưu → gán `fontSize`, `serverSwitcher`, `showSecondKeyRow`, `hiddenKeyBarKeys` → `save()` → `TerminalScreen` `setState` để vẽ lại.
 4. Chuyển server → `activeServerId` → `save()`.
@@ -32,20 +32,22 @@ Nhớ danh sách server (host, tài khoản, mật khẩu an toàn, lệnh tự 
 
 | Key | Nơi lưu | Mặc định | Ý nghĩa |
 |---|---|---|---|
-| `servers` | SharedPreferences | `[]` | JSON list `{id, name, host, username, startupCommand}`; host không scheme, không path; form thêm server đầu tiên điền sẵn `defaultHost` = `remote-ocl.mihb.site` |
+| `servers` | SharedPreferences | `[]` | JSON list `{id, kind, name, host, port, username, hostKey, startupCommand}` (`kind` `ttyd`/`ssh`, thiếu hoặc lạ coi là `ttyd`; `port` mặc định 22; `hostKey` = `<loại> SHA256:<base64>` của server SSH); host không scheme, không path; form thêm server đầu tiên điền sẵn `defaultHost` = `remote-ocl.mihb.site` |
 | `activeServerId` | SharedPreferences | — | Server dùng gần nhất, mở app thì nối server này |
 | `serverSwitcher` | SharedPreferences | `sidebar` | Cách chuyển server: `sidebar` hoặc `tabs` (`ServerSwitcher`); giá trị lạ coi là `sidebar` |
 | `fontSize` | SharedPreferences | `14` | Cỡ chữ terminal (1–24 pt) |
 | `showSecondKeyRow` | SharedPreferences | `true` | Hiện hàng 2 của thanh phím; chưa có key này thì đọc key cũ `showKeyBar` (`save()` xoá key cũ) |
 | `hiddenKeyBarKeys` | SharedPreferences | `[]` | Danh sách id phím bị ẩn trên thanh phím (`keyBarCatalog`) |
 | `password.<id>` | `flutter_secure_storage` (Keychain iOS / Keystore Android) | — | Mật khẩu của server `<id>`; luôn lưu khi đăng nhập thành công |
+| `privateKey.<id>` | `flutter_secure_storage` | — | Private key của server SSH `<id>` ([ssh-truc-tiep.md](ssh-truc-tiep.md)) |
+| `passphrase.<id>` | `flutter_secure_storage` | — | Passphrase của private key |
 | `pinHash` | `flutter_secure_storage` | — | `salt:sha256(salt:pin)` của mã PIN 4 số ([khoa-app.md](khoa-app.md)); xoá khi đăng xuất |
 | `pinFails` | `flutter_secure_storage` | — | Số lần nhập PIN sai liên tiếp; tới 10 thì đăng xuất |
 
 ## Quy tắc & lưu ý
 
 - Lệnh tự chạy (`startupCommand` trong JSON server, mặc định `defaultStartupCommand` = `tmux new -A -s mobile`) gửi kèm `\r` sau output đầu tiên (chờ tối đa 3 s).
-- `save()` ghi `password.<id>` khi mật khẩu khác rỗng, ngược lại xoá key đó. Key cũ `host`, `username`, `rememberPassword`, `startupCommand`, `password` chỉ còn được đọc lúc chuyển dữ liệu.
+- `save()` ghi `password.<id>`, `privateKey.<id>`, `passphrase.<id>` khi khác rỗng, ngược lại xoá key đó; `removeServer` và `forgetPassword` xoá cả ba. Key cũ `host`, `username`, `rememberPassword`, `startupCommand`, `password` chỉ còn được đọc lúc chuyển dữ liệu.
 - Lỗi đọc/ghi secure storage bị nuốt (coi như không có mật khẩu), app vẫn chạy.
 - Mỗi lần mất kết nối ttyd mở shell mới; lệnh tự chạy mặc định `tmux new -A -s mobile` đưa về lại đúng phiên tmux. Xoá trống nếu không muốn.
 - Đổi cỡ chữ làm `TerminalView` đổi số cột/dòng → `onResize` gửi khung resize cho ttyd.
