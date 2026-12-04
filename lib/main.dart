@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'server_backup_ui.dart';
 import 'settings.dart';
 import 'ssh_client.dart';
 import 'terminal_screen.dart';
@@ -359,15 +360,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final isEdit = widget.server != null;
     final isSsh = _kind == ServerKind.ssh;
     final submitLabel = isEdit && widget.server!.hasCredentials ? 'Lưu' : (isSsh ? 'Kết nối' : 'Đăng nhập');
-    return Scaffold(
-      appBar: widget.isRoot ? null : AppBar(title: Text(isEdit ? 'Sửa server' : 'Thêm server')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: AutofillGroup(
+    final form = _scrollPage(
+              AutofillGroup(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -532,14 +526,101 @@ class _LoginScreenState extends State<LoginScreen> {
                             : Text(submitLabel),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (buttonContext) => TextButton.icon(
+                        onPressed: _busy ? null : () => _exportForm(buttonContext),
+                        icon: const Icon(Icons.ios_share, size: 18),
+                        label: const Text('Export thông tin server này'),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
+    );
+    if (isEdit) {
+      return Scaffold(
+        appBar: widget.isRoot ? null : AppBar(title: const Text('Sửa server')),
+        body: SafeArea(child: form),
+      );
+    }
+    const tabs = TabBar(tabs: [Tab(text: 'Nhập tay'), Tab(text: 'Import')]);
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: widget.isRoot ? null : AppBar(title: const Text('Thêm server'), bottom: tabs),
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (widget.isRoot) tabs,
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    form,
+                    _scrollPage(ImportServersTab(settings: widget.settings, onImported: _onImported)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _scrollPage(Widget child) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: child),
+        ),
+      );
+
+  void _onImported(List<ServerProfile> imported) {
+    if (widget.isRoot) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => TerminalScreen(settings: widget.settings)),
+      );
+    } else {
+      Navigator.of(context).pop(LoginResult(profile: imported.first));
+    }
+  }
+
+  Future<void> _exportForm(BuildContext buttonContext) async {
+    final editing = widget.server;
+    final isSsh = _kind == ServerKind.ssh;
+    final String host;
+    var port = 22;
+    if (isSsh) {
+      final (h, p) = _splitHostPort(_host.text, _port.text);
+      host = h;
+      port = int.tryParse(p) ?? 22;
+    } else {
+      host = normalizeHost(_host.text);
+    }
+    final username = _user.text.trim();
+    if (host.isEmpty || username.isEmpty) {
+      setState(() => _error = 'Nhập host và username trước khi export.');
+      return;
+    }
+    setState(() => _error = null);
+    final sameTarget = editing != null &&
+        editing.kind == _kind &&
+        editing.host.toLowerCase() == host.toLowerCase() &&
+        editing.port == port;
+    await exportServers(buttonContext, [
+      ServerProfile(
+        id: editing?.id ?? Settings.newServerId(),
+        kind: _kind,
+        name: _name.text.trim(),
+        host: host,
+        port: port,
+        username: username,
+        password: _pass.text,
+        privateKey: isSsh ? _privateKey.text.trim() : '',
+        hostKey: isSsh && sameTarget ? editing.hostKey : '',
+        startupCommand: _startup.text,
+      ),
+    ]);
   }
 }
 

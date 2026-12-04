@@ -36,6 +36,7 @@ App Flutter (iOS + Android) làm terminal native cho ttyd sau ttyd-auth, kèm th
 | [feature/cu-chi-terminal.md](feature/cu-chi-terminal.md) | Chạm bật/tắt bàn phím, nhấn giữ sao chép/dán, hai ngón tay đổi cỡ chữ |
 | [feature/nhieu-server.md](feature/nhieu-server.md) | Nhiều server: sidebar vuốt từ mép trái hoặc thanh tab kiểu Ghostty, giữ kết nối song song, thêm/sửa/xoá server |
 | [feature/ssh-truc-tiep.md](feature/ssh-truc-tiep.md) | Server SSH trực tiếp: IP, port, username, mật khẩu hoặc private key (dán/chọn file) + passphrase, hoặc Tailscale SSH không cần gì; kiểm host key lần đầu |
+| [feature/xuat-nhap-server.md](feature/xuat-nhap-server.md) | Export server ra file mã hoá bằng mật khẩu (từng server hoặc tất cả), tab Import để nhập lại |
 | [feature/khoa-app.md](feature/khoa-app.md) | Xác thực bước 2: Face ID/PIN, khoá sau 10 phút ở nền, sai 10 lần thì đăng xuất |
 
 ### Mẫu
@@ -56,6 +57,7 @@ App Flutter (iOS + Android) làm terminal native cho ttyd sau ttyd-auth, kèm th
 | Unit test | Chưa làm |
 | Nhiều server (sidebar hoặc thanh tab, giữ kết nối song song) | Xong, chưa thử trên máy thật |
 | SSH trực tiếp (mật khẩu/private key/Tailscale SSH, TOFU host key) | Xong, chưa thử trên máy thật |
+| Export / Import server (file mã hoá) | Xong, chưa thử trên máy thật |
 | Nhiều tab trên một server | Chưa làm (dùng tmux) |
 
 ## Quy ước viết tài liệu

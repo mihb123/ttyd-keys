@@ -7,7 +7,7 @@ Nhớ danh sách server (host, tài khoản, mật khẩu an toàn, lệnh tự 
 ## Phạm vi hiện tại
 
 - Form server (thêm/sửa): tên hiển thị, host, username, mật khẩu (luôn lưu Keychain), "Lệnh tự chạy khi kết nối" ([nhieu-server.md](nhieu-server.md)).
-- Menu ⋮ → Cài đặt (bottom sheet), dùng chung mọi server: cỡ chữ 1–24 (bước 0.5, `divisions: 46`), "Chuyển server" (Sidebar / Thanh tab, [nhieu-server.md](nhieu-server.md)), bật/tắt hàng phím thứ hai (`Hiện hàng phím thứ hai`) và chọn từng phím hiển thị (`Tuỳ chỉnh phím hiển thị`, [thanh-phim.md](thanh-phim.md)).
+- Menu ⋮ → Cài đặt (bottom sheet), dùng chung mọi server: cỡ chữ 1–24 (bước 0.5, `divisions: 46`), "Chuyển server" (Sidebar / Thanh tab, [nhieu-server.md](nhieu-server.md)), bật/tắt hàng phím thứ hai (`Hiện hàng phím thứ hai`) và chọn từng phím hiển thị (`Tuỳ chỉnh phím hiển thị`, [thanh-phim.md](thanh-phim.md)), "Export tất cả server" ([xuat-nhap-server.md](xuat-nhap-server.md)).
 - Hai ngón tay chụm/mở trên terminal cũng đổi và lưu cỡ chữ ([cu-chi-terminal.md](cu-chi-terminal.md)).
 - Xoá server (menu ⋮ hoặc nhấn giữ trong sidebar): đóng WS, xoá profile + mật khẩu; xoá server cuối cùng thì xoá luôn mã PIN, về màn đăng nhập.
 - Chưa có: theme sáng.

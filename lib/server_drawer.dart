@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'server_backup_ui.dart';
 import 'server_session.dart';
 import 'settings.dart';
 
@@ -37,6 +38,14 @@ Future<void> showServerActions(
             onTap: () {
               Navigator.of(sheetContext).pop();
               onEdit();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.ios_share),
+            title: const Text('Export server'),
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              exportServers(context, [server]);
             },
           ),
           if (canDisconnect)

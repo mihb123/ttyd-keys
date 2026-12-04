@@ -14,6 +14,7 @@ import 'lock_screen.dart';
 import 'main.dart';
 import 'modifiers.dart';
 import 'selection_handles.dart';
+import 'server_backup_ui.dart';
 import 'server_drawer.dart';
 import 'server_session.dart';
 import 'server_tabs.dart';
@@ -1084,6 +1085,7 @@ class _TerminalScreenState extends State<TerminalScreen>
               'reconnect' => _reconnect(),
               'settings' => _openSettings(),
               'edit' => _openServerForm(server: session.profile),
+              'export' => exportServers(context, [session.profile]),
               'delete' => _confirmDeleteServer(session.profile),
               _ => null,
             },
@@ -1091,6 +1093,7 @@ class _TerminalScreenState extends State<TerminalScreen>
               PopupMenuItem(value: 'reconnect', enabled: !session.connecting, child: const Text('Kết nối lại')),
               const PopupMenuItem(value: 'settings', child: Text('Cài đặt')),
               const PopupMenuItem(value: 'edit', child: Text('Sửa server')),
+              const PopupMenuItem(value: 'export', child: Text('Export server')),
               const PopupMenuItem(value: 'delete', child: Text('Xoá server')),
             ],
           ),
@@ -1397,6 +1400,14 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _customizeKeyBar,
               ),
+              if (widget.settings.servers.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.ios_share),
+                  title: const Text('Export tất cả server'),
+                  subtitle: Text('${widget.settings.servers.length} server, file mã hoá bằng mật khẩu'),
+                  onTap: () => exportServers(context, widget.settings.servers),
+                ),
               const SizedBox(height: 16),
               FilledButton(onPressed: _save, child: const Text('Lưu')),
             ],

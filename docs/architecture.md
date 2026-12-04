@@ -46,6 +46,8 @@ lib/
   server_tabs.dart      ServerTabBar: thanh tab server ở header kiểu Ghostty
   ttyd_client.dart      HTTP đăng nhập + WebSocket ttyd (chỉ dart:io), interface ShellConnection
   ssh_client.dart       SshConnection: SSH trực tiếp qua dartssh2 (không import Flutter)
+  server_backup.dart    encryptServers/decryptServers: file export server mã hoá PBKDF2 + AES-GCM (không import widget)
+  server_backup_ui.dart exportServers (hộp thoại mật khẩu + sheet chia sẻ), ImportServersTab
   fixed_terminal.dart   FixedTerminal: Terminal của xterm 4 sửa ESC[1K/1J/0X ném RangeError, màu 256 ngoài dải, write không kẹt khi parser ném lỗi
   output_throttle.dart  OutputThrottle: ghi output vào Terminal theo ngân sách mỗi frame, dừng đọc socket khi tồn đọng
   terminal_input.dart   TextInputClient nhận bàn phím ảo, so khác biệt, phát onTyped/onDelete/onEnter
@@ -70,7 +72,7 @@ lib/
 
 | Màn | File | Tài liệu |
 |---|---|---|
-| Đăng nhập / thêm / sửa server | `lib/main.dart` (`LoginScreen`) | [ket-noi-ttyd.md](feature/ket-noi-ttyd.md), [nhieu-server.md](feature/nhieu-server.md) |
+| Đăng nhập / thêm / sửa server (thêm server có 2 tab Nhập tay / Import) | `lib/main.dart` (`LoginScreen`), `lib/server_backup_ui.dart` (`ImportServersTab`) | [ket-noi-ttyd.md](feature/ket-noi-ttyd.md), [nhieu-server.md](feature/nhieu-server.md), [xuat-nhap-server.md](feature/xuat-nhap-server.md) |
 | Terminal (AppBar trạng thái, banner lỗi, terminal, thanh phím) | `lib/terminal_screen.dart` | [ket-noi-ttyd.md](feature/ket-noi-ttyd.md), [thanh-phim.md](feature/thanh-phim.md), [nhap-ban-phim-ao.md](feature/nhap-ban-phim-ao.md) |
 | Sidebar server (Drawer, vuốt từ mép trái) | `lib/server_drawer.dart` (`ServerDrawer`) | [nhieu-server.md](feature/nhieu-server.md) |
 | Thanh tab server (thay tiêu đề AppBar khi chọn Thanh tab) | `lib/server_tabs.dart` (`ServerTabBar`) | [nhieu-server.md](feature/nhieu-server.md) |

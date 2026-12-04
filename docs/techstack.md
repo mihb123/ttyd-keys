@@ -16,6 +16,8 @@ Phiên bản lấy từ `pubspec.lock`, `.github/workflows/build.yml` (2026-12-0
 | `dartssh2` | 4.2.0 | Client SSH Dart thuần ([ssh-truc-tiep.md](feature/ssh-truc-tiep.md)) |
 | `file_picker` | 13.4.1 | Chọn file private key |
 | `url_launcher` | 6.3.3 | Mở link xác thực Tailscale SSH |
+| `share_plus` | 13.3.1 | Sheet chia sẻ file export server |
+| `pointycastle` | 4.0.0 | PBKDF2-SHA256 + AES-256-GCM cho file export ([xuat-nhap-server.md](feature/xuat-nhap-server.md)) |
 | `crypto` | 3.0.8 | SHA-256 cho mã PIN |
 | JetBrains Mono Nerd Font Mono | v3.5.1 (`assets/fonts/`, OFL) | Font terminal: đủ dấu tiếng Việt dựng sẵn + icon Nerd Font |
 | `dart:io` `HttpClient`, `WebSocket` | SDK | Đăng nhập HTTP, kết nối ttyd |

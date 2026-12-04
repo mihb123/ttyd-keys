@@ -17,8 +17,9 @@ Mỗi server chỉ cần đăng nhập một lần, sau đó chuyển qua lại 
   - Nút + mở danh sách server chưa mở kèm dòng "Thêm server mới"; mọi server đã mở thì nút + mở thẳng form thêm server.
   - Nhấn giữ tab ra cùng menu như sidebar.
 - Bấm một server (hoặc tab) để chuyển sang. Lần đầu chọn thì mới nối; từ đó kết nối được giữ, lịch sử cuộn và vị trí cuộn còn nguyên khi quay lại.
-- Nhấn giữ một server: Sửa, Ngắt kết nối (chỉ khi đang nối hoặc đã nối), Xoá server (có hộp xác nhận). Cuối sidebar có nút "+ Thêm server".
-- Menu ⋮ của server đang xem: Kết nối lại, Cài đặt, Sửa server, Xoá server.
+- Nhấn giữ một server: Sửa, Export server ([xuat-nhap-server.md](xuat-nhap-server.md)), Ngắt kết nối (chỉ khi đang nối hoặc đã nối), Xoá server (có hộp xác nhận). Cuối sidebar có nút "+ Thêm server".
+- Menu ⋮ của server đang xem: Kết nối lại, Cài đặt, Sửa server, Export server, Xoá server.
+- Màn Thêm server có 2 tab: Nhập tay (form) và Import (nhập từ file export).
 - Form server: chọn loại `ttyd` / `SSH` (ô riêng của SSH: [ssh-truc-tiep.md](ssh-truc-tiep.md)); Tên hiển thị (tuỳ chọn, để trống thì hiện host), Host, Username, Mật khẩu, Lệnh tự chạy; mỗi ô có ví dụ mẫu (`hintText`, nhãn luôn nổi lên trên để ví dụ hiện ngay), ô Host có dòng gợi ý dán cả link cũng được (`normalizeHost` bỏ `https://` và đường dẫn). Mật khẩu luôn được lưu, không còn ô "Nhớ mật khẩu". Không cho thêm server trùng loại + host + username (SSH tính cả port).
 - Mở app: qua Face ID/PIN rồi chỉ nối server dùng gần nhất.
 - Chưa có: nhiều tab trên cùng một server (dùng tmux), kéo để sắp xếp server, đồng bộ danh sách server giữa các máy.
@@ -27,7 +28,7 @@ Mỗi server chỉ cần đăng nhập một lần, sau đó chuyển qua lại 
 
 - `lib/settings.dart` — `ServerProfile` (`label`, `address`, `hasCredentials`, `toJson`/`fromJson`); `Settings`: `servers`, `activeServerId`, `activeServer`, `hasAnyPassword`, `removeServer`, `forgetPassword(server)`, `forgetAllPasswords`, `_migrateSingleHost`.
 - `lib/server_session.dart` — `ServerSession` (`ChangeNotifier`, mỗi server một instance): `FixedTerminal` + `OutputThrottle` riêng, `connect`, `reconnect`, `replaceSession`, `disconnect`, `dispose`; enum `ServerStatus { idle, connecting, connected, disconnected }`.
-- `lib/server_drawer.dart` — `ServerDrawer` (danh sách), `showServerActions` (sheet Sửa/Ngắt/Xoá, dùng chung với thanh tab), `serverStatusColor`.
+- `lib/server_drawer.dart` — `ServerDrawer` (danh sách), `showServerActions` (sheet Sửa/Export/Ngắt/Xoá, dùng chung với thanh tab), `serverStatusColor`.
 - `lib/server_tabs.dart` — `ServerTabBar`: dải tab, nút ×, nút + (sheet server chưa mở), tự cuộn tới tab đang xem.
 - `lib/terminal_screen.dart` — `_TerminalScreenState`: `_sessions`, `_viewKeys`, `_scrollControllers` (theo `profile.id`), `_activateServer`, `_openServerForm`, `_applyServerFormResult`, `_confirmDeleteServer`, `_deleteServer`, `_onSessionNeedPassword`, `_closeServerTab`; `_SettingsSheet` (mục "Chuyển server").
 - `lib/main.dart` — `LoginScreen` (thêm/sửa server, `isRoot`), `LoginResult` (`session` null với SSH), `TtydKeysApp` (chọn màn đầu).
