@@ -43,7 +43,7 @@ class ServerProfile {
 
   bool get hasCredentials => switch (kind) {
         ServerKind.ttyd => password.isNotEmpty,
-        ServerKind.ssh => password.isNotEmpty || privateKey.trim().isNotEmpty,
+        ServerKind.ssh => true,
       };
 
   Map<String, Object?> toJson() => {

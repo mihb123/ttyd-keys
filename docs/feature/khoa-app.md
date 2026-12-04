@@ -6,7 +6,7 @@ Mật khẩu đã lưu cho phép tự đăng nhập, nên người cầm máy ph
 
 ## Phạm vi hiện tại
 
-- Mở app khi có server còn lưu mật khẩu: màn khoá hiện trước; xác thực xong mới tự đăng nhập, mở WS và chạy lệnh tự chạy.
+- Mở app khi có server còn lưu mật khẩu (server SSH luôn tính là có, vì Tailscale SSH không cần mật khẩu): màn khoá hiện trước; xác thực xong mới tự đăng nhập, mở WS và chạy lệnh tự chạy.
 - Rời app (app ở nền) từ 10 phút trở lên rồi quay lại: khoá. Dưới 10 phút: vào thẳng, chỉ nối lại nếu đã mất kết nối.
 - Máy có sinh trắc học: tự bật Face ID (hoặc vân tay) khi màn khoá hiện và khi quay lại app trong lúc còn khoá, nút "Mở khoá bằng Face ID" để thử lại; lỗi nhiều lần thì hệ điều hành cho nhập mật mã máy.
 - Máy không có sinh trắc học: ngay sau khi đăng nhập bằng mật khẩu bắt tạo mã PIN 4 số (nhập 2 lần); sau đó mở khoá bằng mã PIN. Sai 10 lần liên tiếp thì tự đăng xuất (xoá mật khẩu mọi server và mã PIN, giữ danh sách server).

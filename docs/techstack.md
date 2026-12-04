@@ -15,6 +15,7 @@ Phiên bản lấy từ `pubspec.lock`, `.github/workflows/build.yml` (2026-12-0
 | `local_auth` | 3.0.2 | Face ID/Touch ID/vân tay ([khoa-app.md](feature/khoa-app.md)) |
 | `dartssh2` | 4.2.0 | Client SSH Dart thuần ([ssh-truc-tiep.md](feature/ssh-truc-tiep.md)) |
 | `file_picker` | 13.4.1 | Chọn file private key |
+| `url_launcher` | 6.3.3 | Mở link xác thực Tailscale SSH |
 | `crypto` | 3.0.8 | SHA-256 cho mã PIN |
 | JetBrains Mono Nerd Font Mono | v3.5.1 (`assets/fonts/`, OFL) | Font terminal: đủ dấu tiếng Việt dựng sẵn + icon Nerd Font |
 | `dart:io` `HttpClient`, `WebSocket` | SDK | Đăng nhập HTTP, kết nối ttyd |

@@ -1098,6 +1098,14 @@ class _TerminalScreenState extends State<TerminalScreen>
       ),
       body: Column(
         children: [
+          if (session.authUrl != null && session.error == null)
+            MaterialBanner(
+              content: const Text('Server cần xác thực: mở link, duyệt xong app tự vào.'),
+              actions: [
+                TextButton(onPressed: () => copyLink(context, session.authUrl!), child: const Text('Sao chép')),
+                TextButton(onPressed: () => openLink(context, session.authUrl!), child: const Text('Mở link')),
+              ],
+            ),
           if (session.error != null)
             MaterialBanner(
               content: Text(session.error!),

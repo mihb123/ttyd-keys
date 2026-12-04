@@ -53,16 +53,17 @@ Server loại `ssh` không qua ttyd-auth: app nối SSH thẳng tới `host:port
 | Thuộc tính | Giá trị |
 |---|---|
 | Timeout TCP | 15 s (`SSHSocket.connect`) |
-| Timeout cả bước mở (TCP + bắt tay + xác thực + shell) | 30 s |
+| Timeout cả bước mở (TCP + bắt tay + xác thực + shell) | 30 s; nhận banner có link thì hẹn lại 5 phút |
 | Keepalive | 10 s (`keepAliveInterval`) |
-| Xác thực | public key (nếu có private key) rồi password (nếu có mật khẩu) |
+| Xác thực | public key (nếu có private key), password (nếu có mật khẩu), cuối cùng `none` (Tailscale SSH) |
+| Banner (`SSH_MSG_USERAUTH_BANNER`) | chuyển cho `onBanner`; link đầu tiên lấy bằng `firstUrl` |
 | PTY | `xterm-256color`, cỡ theo `Terminal.viewWidth/viewHeight` (0 thì 80×24); resize bằng `resizeTerminal` |
 | Output | stdout + stderr, mỗi luồng một `Utf8Decoder(allowMalformed: true)` chunked |
 | Host key | chuỗi `<loại> SHA256:<base64>` giống `ssh-keygen -lf`; rỗng thì nhận và lưu, khác thì từ chối |
 
 | Lỗi | Thông báo (`AuthException`) | `wrongCredentials` |
 |---|---|---|
-| `SSHAuthFailError`, `SSHAuthAbortError` không rõ lý do | Sai username, mật khẩu hoặc private key. | có |
+| `SSHAuthFailError`, `SSHAuthAbortError` không rõ lý do, `SSHDisconnectError` sau banner | Có banner: Server từ chối: <banner>. Không có: Sai username, mật khẩu hoặc private key. | có |
 | Key có passphrase, ô passphrase trống | Private key có passphrase, hãy nhập passphrase. | có |
 | Giải mã key thất bại | Sai passphrase của private key. | có |
 | Key không parse được | Private key không đọc được (hỗ trợ OpenSSH/PEM: ed25519, RSA, ECDSA). | không |

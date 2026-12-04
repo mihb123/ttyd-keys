@@ -17,6 +17,10 @@ class _Utf8ToTerminal implements Sink<String> {
   void close() {}
 }
 
+final _urlPattern = RegExp(r'''https?://[^\s<>"']+''');
+
+String? firstUrl(String text) => _urlPattern.firstMatch(text)?.group(0);
+
 class SshConnection implements ShellConnection {
   SshConnection._(this._client, this._session, void Function(String) onText) {
     _stdoutDecoder = const Utf8Decoder(allowMalformed: true).startChunkedConversion(_Utf8ToTerminal(onText));
@@ -60,6 +64,7 @@ class SshConnection implements ShellConnection {
     required int columns,
     required int rows,
     required void Function(String) onText,
+    void Function(String banner)? onBanner,
   }) async {
     final List<SSHIdentity>? identities;
     final trimmedKey = privateKey.trim();
@@ -94,6 +99,7 @@ class SshConnection implements ShellConnection {
     SSHClient? client;
     var cancelled = false;
     var hostKeyRejected = false;
+    var banner = '';
 
     void cleanup() {
       if (client != null) {
@@ -102,6 +108,23 @@ class SshConnection implements ShellConnection {
         unawaited(socket!.close().catchError((Object _) {}));
       }
     }
+
+    final result = Completer<SshConnection>();
+    Timer? timer;
+
+    void arm(Duration timeout) {
+      timer?.cancel();
+      timer = Timer(timeout, () {
+        if (result.isCompleted) return;
+        cancelled = true;
+        cleanup();
+        result.completeError(AuthException('Hết thời gian chờ server.'));
+      });
+    }
+
+    AuthException rejected() => banner.trim().isNotEmpty
+        ? AuthException('Server từ chối: ${banner.trim()}', wrongCredentials: true)
+        : AuthException('Sai username, mật khẩu hoặc private key.', wrongCredentials: true);
 
     Future<SshConnection> connect() async {
       socket = await SSHSocket.connect(host, port, timeout: const Duration(seconds: 15));
@@ -126,6 +149,12 @@ class SshConnection implements ShellConnection {
           return false;
         },
         keepAliveInterval: const Duration(seconds: 10),
+        onUserauthBanner: (message) {
+          if (cancelled) return;
+          banner = message;
+          if (firstUrl(message) != null) arm(const Duration(minutes: 5));
+          onBanner?.call(message);
+        },
       );
 
       final session = await client!.shell(
@@ -148,14 +177,22 @@ class SshConnection implements ShellConnection {
     }
 
     try {
-      return await connect().timeout(
-        const Duration(seconds: 30),
-        onTimeout: () {
-          cancelled = true;
-          cleanup();
-          throw AuthException('Hết thời gian chờ server.');
+      arm(const Duration(seconds: 30));
+      connect().then(
+        (conn) {
+          timer?.cancel();
+          if (result.isCompleted) {
+            unawaited(conn.close().catchError((Object _) {}));
+          } else {
+            result.complete(conn);
+          }
+        },
+        onError: (Object e, StackTrace st) {
+          timer?.cancel();
+          if (!result.isCompleted) result.completeError(e, st);
         },
       );
+      return await result.future;
     } on AuthException {
       cleanup();
       rethrow;
@@ -175,7 +212,7 @@ class SshConnection implements ShellConnection {
       throw AuthException('Lỗi xác thực host key: ${e.message}');
     } on SSHAuthFailError {
       cleanup();
-      throw AuthException('Sai username, mật khẩu hoặc private key.', wrongCredentials: true);
+      throw rejected();
     } on SSHAuthAbortError catch (e) {
       cleanup();
       if (hostKeyRejected) {
@@ -197,12 +234,13 @@ class SshConnection implements ShellConnection {
       if (reason is SSHHandshakeError) {
         throw AuthException('Lỗi bắt tay SSH: ${reason.message}');
       }
-      throw AuthException('Sai username, mật khẩu hoặc private key.', wrongCredentials: true);
+      throw rejected();
     } on SSHHandshakeError catch (e) {
       cleanup();
       throw AuthException('Lỗi bắt tay SSH: ${e.message}');
     } on SSHDisconnectError catch (e) {
       cleanup();
+      if (banner.trim().isNotEmpty) throw rejected();
       throw AuthException('Server ngắt kết nối: ${e.message}');
     } on SSHChannelOpenError catch (e) {
       cleanup();

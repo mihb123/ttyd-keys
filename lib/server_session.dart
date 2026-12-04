@@ -50,6 +50,7 @@ class ServerSession extends ChangeNotifier {
   ServerStatus status = ServerStatus.idle;
   String? error;
   String title = '';
+  String? authUrl;
   bool connecting = false;
   bool needsPassword = false;
 
@@ -91,21 +92,12 @@ class ServerSession extends ChangeNotifier {
     connecting = true;
     status = ServerStatus.connecting;
     error = null;
+    authUrl = null;
     needsPassword = false;
     notifyListeners();
     try {
       ShellConnection? nextConn;
       if (profile.kind == ServerKind.ssh) {
-        if (!profile.hasCredentials) {
-          final message = 'Nhập mật khẩu hoặc private key cho ${profile.label}.';
-          status = ServerStatus.disconnected;
-          error = message;
-          needsPassword = true;
-          connecting = false;
-          notifyListeners();
-          _onNeedPassword(this, message);
-          return;
-        }
         nextConn = await SshConnection.open(
           host: profile.host,
           port: profile.port,
@@ -121,6 +113,7 @@ class ServerSession extends ChangeNotifier {
           columns: terminal.viewWidth,
           rows: terminal.viewHeight,
           onText: output.add,
+          onBanner: _onBanner,
         );
       } else {
         if (session != null) {
@@ -207,7 +200,13 @@ class ServerSession extends ChangeNotifier {
       connecting = false;
       notifyListeners();
     } finally {
-      if (gen == _connectGen) connecting = false;
+      if (gen == _connectGen) {
+        connecting = false;
+        if (authUrl != null) {
+          authUrl = null;
+          if (!_disposed) notifyListeners();
+        }
+      }
     }
   }
 
@@ -225,6 +224,16 @@ class ServerSession extends ChangeNotifier {
     );
   }
 
+  void _onBanner(String banner) {
+    if (_disposed) return;
+    output.add('${banner.trimRight().replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')}\r\n');
+    final url = firstUrl(banner);
+    if (url != null) {
+      authUrl = url;
+      notifyListeners();
+    }
+  }
+
   void send(String data) {
     final c = conn;
     if (c == null || !c.isOpen) return;
@@ -239,6 +248,7 @@ class ServerSession extends ChangeNotifier {
     if (old != null) unawaited(old.close().catchError((Object _) {}));
     status = ServerStatus.idle;
     error = null;
+    authUrl = null;
     needsPassword = false;
     if (!_disposed) notifyListeners();
   }

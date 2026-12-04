@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'settings.dart';
 import 'ssh_client.dart';
@@ -73,6 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final _passphrase = TextEditingController(text: widget.server?.passphrase ?? '');
   late final _startup = TextEditingController(text: widget.server?.startupCommand ?? defaultStartupCommand);
   late String? _error = widget.error;
+  String? _banner;
   bool _busy = false;
 
   void _onKindChanged(ServerKind next) {
@@ -250,11 +252,6 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _error = 'Port phải từ 1 đến 65535.');
       return;
     }
-    if (password.isEmpty && privateKey.isEmpty) {
-      setState(() => _error = 'Nhập mật khẩu hoặc private key.');
-      return;
-    }
-
     final duplicate = s.servers.any(
       (item) =>
           item.id != editing?.id &&
@@ -271,6 +268,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _banner = null;
     });
     try {
       var hostKey = '';
@@ -286,6 +284,9 @@ class _LoginScreenState extends State<LoginScreen> {
         columns: 80,
         rows: 24,
         onText: (_) {},
+        onBanner: (text) {
+          if (mounted) setState(() => _banner = text.trim());
+        },
       );
       await testConn.close();
 
@@ -447,7 +448,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _pass,
                       decoration: InputDecoration(
                         labelText: isSsh ? 'Mật khẩu (tuỳ chọn)' : 'Mật khẩu',
-                        hintText: isSsh ? 'Bỏ trống nếu dùng private key' : 'Mật khẩu đăng nhập ttyd',
+                        hintText: isSsh ? 'Bỏ trống nếu dùng private key hoặc Tailscale' : 'Mật khẩu đăng nhập ttyd',
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         border: const OutlineInputBorder(),
                       ),
@@ -467,7 +468,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Private key (tuỳ chọn)',
                           hintText: '-----BEGIN OPENSSH PRIVATE KEY-----…',
-                          helperText: 'Dán nội dung key hoặc bấm Chọn file',
+                          helperText: 'Dán nội dung key hoặc bấm Chọn file. Tailscale SSH thì để trống mật khẩu và key.',
+                          helperMaxLines: 2,
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                           border: OutlineInputBorder(),
                         ),
@@ -516,6 +518,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
+                    if (isSsh && _banner != null && _banner!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _AuthBannerBox(text: _banner!),
+                    ],
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy ? null : _submit,
@@ -537,9 +543,67 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+Future<void> openLink(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (opened) return;
+  await Clipboard.setData(ClipboardData(text: url));
+  messenger.showSnackBar(const SnackBar(content: Text('Không mở được link, đã sao chép vào clipboard.')));
+}
+
+Future<void> copyLink(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  await Clipboard.setData(ClipboardData(text: url));
+  messenger.showSnackBar(const SnackBar(content: Text('Đã sao chép link.')));
+}
+
 void showLogin(BuildContext context, Settings settings, {ServerProfile? server, String? error}) {
   SystemChannels.textInput.invokeMethod('TextInput.hide');
   Navigator.of(context).pushReplacement(
     MaterialPageRoute(builder: (_) => LoginScreen(settings: settings, server: server, error: error)),
   );
+}
+
+class _AuthBannerBox extends StatelessWidget {
+  const _AuthBannerBox({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = firstUrl(text);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Tin nhắn từ server', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 4),
+          SelectableText(text, style: TextStyle(color: scheme.onSecondaryContainer)),
+          if (url != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => openLink(context, url),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Mở link'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(onPressed: () => copyLink(context, url), child: const Text('Sao chép')),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
